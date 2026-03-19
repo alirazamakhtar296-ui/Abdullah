@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pong Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Arial', sans-serif;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 800px;
+            height: 400px;
+            background-color: #1a1a2e;
+            border: 3px solid #fff;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+
+        #gameCanvas {
+            display: block;
+            background-color: #16213e;
+        }
+
+        #scoreBoard {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            font-size: 32px;
+            font-weight: bold;
+            color: #00ff00;
+            text-shadow: 0 0 10px #00ff00;
+            z-index: 10;
+        }
+
+        .score {
+            flex: 1;
+            text-align: center;
+        }
+
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.9);
+            color: #00ff00;
+            padding: 40px;
+            border: 2px solid #00ff00;
+            border-radius: 10px;
+            text-align: center;
+            display: none;
+            z-index: 20;
+            box-shadow: 0 0 20px #00ff00;
+        }
+
+        #gameOver h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+        }
+
+        #gameOver p {
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+
+        #gameOver button {
+            padding: 10px 30px;
+            font-size: 18px;
+            background-color: #00ff00;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        #gameOver button:hover {
+            background-color: #00cc00;
+        }
+
+        .instructions {
+            position: absolute;
+            bottom: 10px;
+            width: 100%;
+            text-align: center;
+            color: #aaa;
+            font-size: 12px;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="scoreBoard">
+            <div class="score">Player: <span id="playerScore">0</span></div>
+            <div class="score">CPU: <span id="computerScore">0</span></div>
+        </div>
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+        <div id="gameOver">
+            <h1 id="gameOverTitle">Game Over!</h1>
+            <p id="gameOverMessage"></p>
+            <button onclick="resetGame()">Play Again</button>
+        </div>
+        <div class="instructions">Use MOUSE or ARROW KEYS (UP/DOWN) to control left paddle | CPU controls right paddle</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let gameRunning = true;
+
+        const paddleWidth = 10;
+        const paddleHeight = 100;
+
+        const player = {
+            x: 20,
+            y: canvas.height / 2 - paddleHeight / 2,
+            width: paddleWidth,
+            height: paddleHeight,
+            dy: 0,
+            speed: 6
+        };
+
+        const computer = {
+            x: canvas.width - 30,
+            y: canvas.height / 2 - paddleHeight / 2,
+            width: paddleWidth,
+            height: paddleHeight,
+            dy: 0,
+            speed: 4.5
+        };
+
+        const ball = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            radius: 8,
+            dx: 5,
+            dy: 5,
+            speed: 5
+        };
+
+        let playerScore = 0;
+        let computerScore = 0;
+        const maxScore = 5;
+
+        const keys = {};
+
+        window.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseY = e.clientY - rect.top;
+            
+            if (mouseY < player.y + player.height / 2) {
+                player.dy = -player.speed;
+            } else if (mouseY > player.y + player.height / 2) {
+                player.dy = player.speed;
+            } else {
+                player.dy = 0;
+            }
+        });
+
+        function drawRect(x, y, width, height, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, width, height);
+        }
+
+        function drawCircle(x, y, radius, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawCenterLine() {
+            ctx.strokeStyle = '#333';
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function updatePlayer() {
+            if (keys['ArrowUp'] || keys['w']) {
+                player.dy = -player.speed;
+            } else if (keys['ArrowDown'] || keys['s']) {
+                player.dy = player.speed;
+            }
+
+            player.y += player.dy;
+
+            if (player.y < 0) {
+                player.y = 0;
+            }
+            if (player.y + player.height > canvas.height) {
+                player.y = canvas.height - player.height;
+            }
+        }
+
+        function updateComputer() {
+            const computerCenter = computer.y + computer.height / 2;
+
+            if (computerCenter < ball.y - 35) {
+                computer.dy = computer.speed;
+            } else if (computerCenter > ball.y + 35) {
+                computer.dy = -computer.speed;
+            } else {
+                computer.dy = 0;
+            }
+
+            computer.y += computer.dy;
+
+            if (computer.y < 0) {
+                computer.y = 0;
+            }
+            if (computer.y + computer.height > canvas.height) {
+                computer.y = canvas.height - computer.height;
+            }
+        }
+
+        function updateBall() {
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+
+            if (ball.y - ball.radius < 0 || ball.y + ball.radius > canvas.height) {
+                ball.dy = -ball.dy;
+                ball.y = ball.y - ball.radius < 0 ? ball.radius : canvas.height - ball.radius;
+            }
+
+            if (
+                ball.x - ball.radius < player.x + player.width &&
+                ball.y > player.y &&
+                ball.y < player.y + player.height
+            ) {
+                ball.dx = -ball.dx;
+                ball.x = player.x + player.width + ball.radius;
+                
+                let deltaY = ball.y - (player.y + player.height / 2);
+                ball.dy = deltaY * 0.1;
+            }
+
+            if (
+                ball.x + ball.radius > computer.x &&
+                ball.y > computer.y &&
+                ball.y < computer.y + computer.height
+            ) {
+                ball.dx = -ball.dx;
+                ball.x = computer.x - ball.radius;
+                
+                let deltaY = ball.y - (computer.y + computer.height / 2);
+                ball.dy = deltaY * 0.1;
+            }
+
+            if (ball.x - ball.radius < 0) {
+                computerScore++;
+                document.getElementById('computerScore').textContent = computerScore;
+                resetBall();
+                checkGameOver();
+            }
+
+            if (ball.x + ball.radius > canvas.width) {
+                playerScore++;
+                document.getElementById('playerScore').textContent = playerScore;
+                resetBall();
+                checkGameOver();
+            }
+        }
+
+        function resetBall() {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.dx = (Math.random() > 0.5 ? 1 : -1) * 5;
+            ball.dy = (Math.random() - 0.5) * 5;
+        }
+
+        function checkGameOver() {
+            if (playerScore >= maxScore || computerScore >= maxScore) {
+                gameRunning = false;
+                const gameOverDiv = document.getElementById('gameOver');
+                const title = document.getElementById('gameOverTitle');
+                const message = document.getElementById('gameOverMessage');
+
+                if (playerScore >= maxScore) {
+                    title.textContent = '🎉 You Win!';
+                    message.textContent = `Final Score: You ${playerScore} - ${computerScore} CPU`;
+                } else {
+                    title.textContent = '💻 CPU Wins!';
+                    message.textContent = `Final Score: You ${playerScore} - ${computerScore} CPU`;
+                }
+
+                gameOverDiv.style.display = 'block';
+            }
+        }
+
+        function resetGame() {
+            playerScore = 0;
+            computerScore = 0;
+            gameRunning = true;
+            document.getElementById('playerScore').textContent = '0';
+            document.getElementById('computerScore').textContent = '0';
+            document.getElementById('gameOver').style.display = 'none';
+            resetBall();
+        }
+
+        function gameLoop() {
+            drawRect(0, 0, canvas.width, canvas.height, '#16213e');
+            drawCenterLine();
+
+            if (gameRunning) {
+                updatePlayer();
+                updateComputer();
+                updateBall();
+            }
+
+            drawRect(player.x, player.y, player.width, player.height, '#00ff00');
+            drawRect(computer.x, computer.y, computer.width, computer.height, '#ff00ff');
+
+            drawCircle(ball.x, ball.y, ball.radius, '#00ffff');
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        gameLoop();
+    </script>
+</body>
+</html>
